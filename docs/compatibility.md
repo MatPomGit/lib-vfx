@@ -1,9 +1,3 @@
-# Macierz zgodności
+# Zgodność
 
-Dokumentuj tylko testy **rzeczywiście wykonane**. Rozdziel `SUPPORTED`, `EXPERIMENTAL`, `UNSUPPORTED`, `NOT_RUN`.
-
-| Środowisko | Wersja | Test / artefakt | Status |
-| --- | --- | --- | --- |
-| REPLACE_PLATFORM | REPLACE_VERSION | brak | NOT_RUN |
-
-Uwzględnij OS, runtime, urządzenie, GPU/CPU, Unity URP/HDRP, Web i Android, jeżeli dotyczą.
+Unity Editor 6000.7 z URP, Windows: NOT_RUN. Wbudowany ParticleSystem, shader URP Particles/Unlit z projektu odbiorcy. Inne wersje i platformy Player poza zakresem walidacji. Wygląd przezroczystych cząstek i koszt GPU wymagają kontroli w rzeczywistej scenie.

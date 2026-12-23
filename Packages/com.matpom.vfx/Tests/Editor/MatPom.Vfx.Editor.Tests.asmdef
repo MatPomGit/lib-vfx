@@ -1,0 +1,13 @@
+{
+  "name": "MatPom.Vfx.Editor.Tests",
+  "references": [
+    "MatPom.Vfx.Editor"
+  ],
+  "includePlatforms": [
+    "Editor"
+  ],
+  "optionalUnityReferences": [
+    "TestAssemblies"
+  ],
+  "autoReferenced": false
+}
