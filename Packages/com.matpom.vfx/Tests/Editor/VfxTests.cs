@@ -54,6 +54,7 @@ namespace MatPom.Vfx.Editor.Tests
                 p.kind = kind;
                 effect = VfxBuilder.CreateEffect(p, material);
                 Assert.IsFalse(effect.useAutoRandomSeed);
+                Assert.IsFalse(effect.main.playOnAwake);
                 Assert.LessOrEqual(effect.main.maxParticles, VfxBuilder.ParticleCap(p.quality));
                 Assert.IsFalse(effect.collision.enabled); Assert.IsFalse(effect.trigger.enabled);
                 Assert.IsFalse(effect.subEmitters.enabled);

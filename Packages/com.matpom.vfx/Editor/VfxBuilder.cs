@@ -89,7 +89,7 @@ namespace MatPom.Vfx.Editor
             var main = ps.main;
             main.duration = p.duration;
             main.loop = p.kind != VfxKind.DecorativeFlash;
-            main.playOnAwake = true;
+            main.playOnAwake = false;
             main.maxParticles = ParticleCap(p.quality);
             main.simulationSpace = ParticleSystemSimulationSpace.Local;
             main.gravityModifier = 0;
@@ -225,6 +225,10 @@ namespace MatPom.Vfx.Editor
                         var instance = (GameObject)PrefabUtility.InstantiatePrefab(prefab, scene);
                         if (!instance) throw new IOException("Cannot instantiate generated prefab.");
                         instance.transform.position = new Vector3((i % 3 - 1) * 4, 0, (i / 3) * 4);
+                        var previewParticle = instance.GetComponent<ParticleSystem>();
+                        var previewMain = previewParticle.main;
+                        previewMain.playOnAwake = true; // Showcase only; reusable prefab stays passive.
+                        PrefabUtility.RecordPrefabInstancePropertyModifications(previewParticle);
                     }
                     var light = new GameObject("Showcase Light");
                     light.transform.rotation = Quaternion.Euler(40, -30, 0);
