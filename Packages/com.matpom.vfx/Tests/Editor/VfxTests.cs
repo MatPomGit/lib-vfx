@@ -1,0 +1,69 @@
+using NUnit.Framework;
+using UnityEngine;
+
+namespace MatPom.Vfx.Editor.Tests
+{
+    public sealed class VfxTests
+    {
+        [Test]
+        public void QualityCapsIncrease()
+        {
+            Assert.AreEqual(128, VfxBuilder.ParticleCap(VfxQuality.Draft));
+            Assert.Less(VfxBuilder.ParticleCap(VfxQuality.Draft), VfxBuilder.ParticleCap(VfxQuality.LookDev));
+            Assert.Less(VfxBuilder.ParticleCap(VfxQuality.LookDev), VfxBuilder.ParticleCap(VfxQuality.Film));
+            Assert.Less(VfxBuilder.ParticleCap(VfxQuality.Film), VfxBuilder.ParticleCap(VfxQuality.Photo));
+        }
+
+        [Test]
+        public void TextureIsSoftAndDeterministic()
+        {
+            var a = VfxBuilder.CreateSoftTexture(); var b = VfxBuilder.CreateSoftTexture();
+            try
+            {
+                Assert.Less(a.GetPixel(0, 0).a, 0.1f);
+                Assert.Greater(a.GetPixel(32, 32).a, 0.9f);
+                CollectionAssert.AreEqual(a.GetPixels32(), b.GetPixels32());
+            }
+            finally { Object.DestroyImmediate(a); Object.DestroyImmediate(b); }
+        }
+
+        [Test]
+        public void InvalidPresetIsRejected()
+        {
+            var p = ScriptableObject.CreateInstance<VfxPreset>();
+            try { p.duration = float.NaN; Assert.Throws<System.ArgumentException>(() => VfxBuilder.Validate(p)); }
+            finally { Object.DestroyImmediate(p); }
+        }
+
+        [TestCase(VfxKind.Campfire)]
+        [TestCase(VfxKind.Mist)]
+        [TestCase(VfxKind.Dust)]
+        [TestCase(VfxKind.GlowSparks)]
+        [TestCase(VfxKind.DecorativeFlash)]
+        [TestCase(VfxKind.Rain)]
+        [TestCase(VfxKind.Snow)]
+        public void PresetsUseOnlyPassiveParticles(VfxKind kind)
+        {
+            var p = ScriptableObject.CreateInstance<VfxPreset>();
+            var shader = Shader.Find("Universal Render Pipeline/Particles/Unlit");
+            if (!shader) { Object.DestroyImmediate(p); Assert.Ignore("URP required."); }
+            var material = new Material(shader);
+            ParticleSystem effect = null;
+            try
+            {
+                p.kind = kind;
+                effect = VfxBuilder.CreateEffect(p, material);
+                Assert.IsFalse(effect.useAutoRandomSeed);
+                Assert.LessOrEqual(effect.main.maxParticles, VfxBuilder.ParticleCap(p.quality));
+                Assert.IsFalse(effect.collision.enabled); Assert.IsFalse(effect.trigger.enabled);
+                Assert.IsFalse(effect.subEmitters.enabled);
+                Assert.IsEmpty(effect.GetComponents<MonoBehaviour>());
+            }
+            finally
+            {
+                if (effect) Object.DestroyImmediate(effect.gameObject);
+                Object.DestroyImmediate(material); Object.DestroyImmediate(p);
+            }
+        }
+    }
+}

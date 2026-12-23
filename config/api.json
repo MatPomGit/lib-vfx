@@ -1,11 +1,27 @@
 {
   "schema_version": 1,
-  "name": "REPLACE_PACKAGE_ID",
+  "name": "com.matpom.vfx",
   "api_version": "0.1.0",
   "stability": "experimental",
-  "public_entrypoints": [],
-  "serialization_contracts": [],
+  "public_entrypoints": [
+    "MatPom.Vfx.Editor.VfxPreset",
+    "MatPom.Vfx.Editor.VfxKind",
+    "MatPom.Vfx.Editor.VfxQuality",
+    "MatPom.Vfx.Editor.VfxBuilder.ParticleCap",
+    "MatPom.Vfx.Editor.VfxBuilder.Validate",
+    "MatPom.Vfx.Editor.VfxBuilder.CreateSoftTexture",
+    "MatPom.Vfx.Editor.VfxBuilder.CreateEffect",
+    "MatPom.Vfx.Editor.VfxBuilder.Generate",
+    "MatPom.Vfx.Editor.VfxBuilder.GenerateSelected",
+    "MatPom.Vfx.Editor.VfxBuilder.GenerateFromCommandLine"
+  ],
+  "serialization_contracts": [
+    "VfxPreset asset, passive ParticleSystem prefab and showcase scene"
+  ],
   "breaking_change_policy": "major_version_with_migration_guide",
   "deprecation_policy": "documented_before_removal",
-  "runtime_requirements": []
+  "runtime_requirements": [
+    "Unity Editor 6000.7",
+    "URP Particles/Unlit"
+  ]
 }

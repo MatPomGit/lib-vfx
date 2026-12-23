@@ -1,0 +1,7 @@
+{
+  "name": "MatPom.Vfx.Editor",
+  "rootNamespace": "MatPom.Vfx.Editor",
+  "includePlatforms": [
+    "Editor"
+  ]
+}
