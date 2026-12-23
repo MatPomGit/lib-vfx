@@ -50,6 +50,28 @@ namespace MatPom.Vfx.Editor
             return texture;
         }
 
+        // Soft multi-lobe alpha for decorative mist and dust, without downloaded sprites.
+        static Texture2D CreateCloudTexture()
+        {
+            const int n = 64;
+            var texture = new Texture2D(n, n, TextureFormat.RGBA32, false, true)
+            { name = "Cinematic Cloud Particle", wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear };
+            var pixels = new Color[n * n];
+            var offsets = new[] { new Vector2(-.28f, -.10f), new Vector2(.20f, .18f), new Vector2(.10f, -.26f) };
+            for (int y = 0; y < n; y++)
+            for (int x = 0; x < n; x++)
+            {
+                var point = new Vector2((x + .5f) * 2 / n - 1, (y + .5f) * 2 / n - 1);
+                float body = 0;
+                foreach (var offset in offsets)
+                    body = Mathf.Max(body, Mathf.Clamp01(1f - (point - offset).sqrMagnitude / .55f));
+                float edge = Mathf.Clamp01(1f - point.sqrMagnitude);
+                pixels[y * n + x] = new Color(1, 1, 1, body * body * edge);
+            }
+            texture.SetPixels(pixels); texture.Apply(false);
+            return texture;
+        }
+
         static Material CreateParticleMaterial(Texture2D texture)
         {
             var shader = Shader.Find("Universal Render Pipeline/Particles/Unlit");
@@ -107,9 +129,12 @@ namespace MatPom.Vfx.Editor
                 case VfxKind.Rain: color = new Color(0.6f, 0.75f, 1, 0.55f); lifetime = 2; speed = 3; size = 0.08f; rate = 120; break;
                 case VfxKind.Snow: color = new Color(0.95f, 0.98f, 1, 0.85f); lifetime = 5; speed = 0.35f; size = 0.12f; rate = 35; break;
             }
-            main.startLifetime = lifetime;
-            main.startSpeed = speed;
-            main.startSize = p.size * size;
+            bool varied = p.kind != VfxKind.DecorativeFlash;
+            main.startLifetime = varied ? new ParticleSystem.MinMaxCurve(lifetime * .85f, lifetime * 1.15f) : new ParticleSystem.MinMaxCurve(lifetime);
+            main.startSpeed = varied ? new ParticleSystem.MinMaxCurve(speed * .8f, speed * 1.2f) : new ParticleSystem.MinMaxCurve(speed);
+            main.startSize = varied ? new ParticleSystem.MinMaxCurve(p.size * size * .72f, p.size * size * 1.28f) : new ParticleSystem.MinMaxCurve(p.size * size);
+            if (p.kind == VfxKind.Mist || p.kind == VfxKind.Dust)
+                main.startRotation = new ParticleSystem.MinMaxCurve(0f, Mathf.PI * 2f);
             main.startColor = color * p.tint;
 
             var shape = ps.shape;
@@ -132,18 +157,25 @@ namespace MatPom.Vfx.Editor
             }
             var emission = ps.emission;
             float density = p.quality switch { VfxQuality.Draft => 0.35f, VfxQuality.LookDev => 0.7f, VfxQuality.Film => 1f, VfxQuality.Photo => 1.4f, _ => 1f };
-            emission.rateOverTime = Mathf.Min(rate * density, main.maxParticles / lifetime);
+            emission.rateOverTime = Mathf.Min(rate * density, main.maxParticles / (lifetime * (varied ? 1.15f : 1f)));
             if (p.kind == VfxKind.DecorativeFlash)
                 emission.SetBursts(new[] { new ParticleSystem.Burst(0f, (short)Mathf.Max(1, Mathf.RoundToInt(12 * density))) });
             var fade = ps.colorOverLifetime;
             var gradient = new Gradient();
-            gradient.SetKeys(new[] { new GradientColorKey(Color.white, 0), new GradientColorKey(Color.white, 1) },
+            var colors = p.kind == VfxKind.Campfire
+                ? new[] { new GradientColorKey(Color.white, 0), new GradientColorKey(new Color(1,.7f,.5f), .55f),
+                    new GradientColorKey(new Color(.65f,.2f,.12f), 1) }
+                : new[] { new GradientColorKey(Color.white, 0), new GradientColorKey(Color.white, 1) };
+            gradient.SetKeys(colors,
                 new[] { new GradientAlphaKey(0, 0), new GradientAlphaKey(1, 0.15f), new GradientAlphaKey(0, 1) });
             fade.enabled = true;
             fade.color = gradient;
             var scale = ps.sizeOverLifetime;
             scale.enabled = true;
-            scale.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.Linear(0, 0.65f, 1, 1.25f));
+            var sizeCurve = p.kind == VfxKind.Mist || p.kind == VfxKind.Dust
+                ? AnimationCurve.Linear(0, .6f, 1, 1.65f)
+                : AnimationCurve.Linear(0, .65f, 1, 1.25f);
+            scale.size = new ParticleSystem.MinMaxCurve(1f, sizeCurve);
 
             var collision = ps.collision; collision.enabled = false;
             var trigger = ps.trigger; trigger.enabled = false;
@@ -173,17 +205,25 @@ namespace MatPom.Vfx.Editor
             int i = Array.IndexOf(args, "-vfxPreset");
             if (i < 0)
             {
-                var defaults = Enum.GetValues(typeof(VfxKind)).Cast<VfxKind>().Select(kind =>
-                {
-                    var p = ScriptableObject.CreateInstance<VfxPreset>(); p.kind = kind; return p;
-                }).ToArray();
-                try { Debug.Log("Generated VFX: " + GenerateAll(defaults)); }
-                finally { foreach (var p in defaults) UnityEngine.Object.DestroyImmediate(p); }
+                Debug.Log("Generated VFX: " + GenerateDemo());
                 return;
             }
             if (i + 1 >= args.Length || !args[i + 1].StartsWith("Assets/", StringComparison.Ordinal))
                 throw new ArgumentException("Specify -vfxPreset Assets/...asset");
             Debug.Log("Generated VFX: " + Generate(AssetDatabase.LoadAssetAtPath<VfxPreset>(args[i + 1])));
+        }
+
+        [MenuItem("Tools/VFX/Generate Demo")]
+        static void GenerateDemoMenu() => Debug.Log("Generated VFX: " + GenerateDemo());
+
+        public static string GenerateDemo()
+        {
+            var defaults = Enum.GetValues(typeof(VfxKind)).Cast<VfxKind>().Select(kind =>
+            {
+                var p = ScriptableObject.CreateInstance<VfxPreset>(); p.kind = kind; return p;
+            }).ToArray();
+            try { return GenerateAll(defaults); }
+            finally { foreach (var p in defaults) UnityEngine.Object.DestroyImmediate(p); }
         }
 
         public static string Generate(VfxPreset p) => GenerateAll(new[] { p });
@@ -194,10 +234,12 @@ namespace MatPom.Vfx.Editor
                 throw new InvalidOperationException("Generate in Edit Mode.");
             foreach (var p in presets) Validate(p);
             var texture = CreateSoftTexture();
-            Material material = null;
+            var cloudTexture = CreateCloudTexture();
+            Material material = null, cloudMaterial = null;
             try
             {
                 material = CreateParticleMaterial(texture);
+                cloudMaterial = CreateParticleMaterial(cloudTexture);
                 if (!AssetDatabase.IsValidFolder(Output) &&
                     string.IsNullOrEmpty(AssetDatabase.CreateFolder("Assets", "GeneratedVfx")))
                     throw new IOException("Cannot create output root.");
@@ -207,6 +249,8 @@ namespace MatPom.Vfx.Editor
                 string folder = Output + "/" + name;
                 AssetDatabase.CreateAsset(texture, folder + "/SoftTexture.asset");
                 AssetDatabase.CreateAsset(material, folder + "/ParticleMaterial.mat");
+                AssetDatabase.CreateAsset(cloudTexture, folder + "/CloudTexture.asset");
+                AssetDatabase.CreateAsset(cloudMaterial, folder + "/CloudMaterial.mat");
                 var original = SceneManager.GetActiveScene();
                 var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Additive);
                 try
@@ -216,7 +260,7 @@ namespace MatPom.Vfx.Editor
                     {
                         var p = presets[i];
                         AssetDatabase.CreateAsset(UnityEngine.Object.Instantiate(p), folder + "/" + p.kind + "-Preset.asset");
-                        var effect = CreateEffect(p, material);
+                        var effect = CreateEffect(p, p.kind == VfxKind.Mist || p.kind == VfxKind.Dust ? cloudMaterial : material);
                         string path = folder + "/" + p.kind + ".prefab";
                         if (!PrefabUtility.SaveAsPrefabAsset(effect.gameObject, path))
                             throw new IOException("Cannot save particle prefab.");
@@ -253,6 +297,8 @@ namespace MatPom.Vfx.Editor
             {
                 if (material && !AssetDatabase.Contains(material)) UnityEngine.Object.DestroyImmediate(material);
                 if (texture && !AssetDatabase.Contains(texture)) UnityEngine.Object.DestroyImmediate(texture);
+                if (cloudMaterial && !AssetDatabase.Contains(cloudMaterial)) UnityEngine.Object.DestroyImmediate(cloudMaterial);
+                if (cloudTexture && !AssetDatabase.Contains(cloudTexture)) UnityEngine.Object.DestroyImmediate(cloudTexture);
             }
         }
     }

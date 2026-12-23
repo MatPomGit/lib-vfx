@@ -13,7 +13,8 @@
     "MatPom.Vfx.Editor.VfxBuilder.CreateEffect",
     "MatPom.Vfx.Editor.VfxBuilder.Generate",
     "MatPom.Vfx.Editor.VfxBuilder.GenerateSelected",
-    "MatPom.Vfx.Editor.VfxBuilder.GenerateFromCommandLine"
+    "MatPom.Vfx.Editor.VfxBuilder.GenerateFromCommandLine",
+    "MatPom.Vfx.Editor.VfxBuilder.GenerateDemo"
   ],
   "serialization_contracts": [
     "VfxPreset asset, passive ParticleSystem prefab and showcase scene"

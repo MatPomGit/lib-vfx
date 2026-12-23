@@ -1,5 +1,6 @@
 using NUnit.Framework;
 using UnityEngine;
+using UnityEditor;
 
 namespace MatPom.Vfx.Editor.Tests
 {
@@ -33,6 +34,29 @@ namespace MatPom.Vfx.Editor.Tests
             var p = ScriptableObject.CreateInstance<VfxPreset>();
             try { p.duration = float.NaN; Assert.Throws<System.ArgumentException>(() => VfxBuilder.Validate(p)); }
             finally { Object.DestroyImmediate(p); }
+        }
+
+        [Test]
+        public void DemoProducesPassiveReusablePrefabs()
+        {
+            var shader = Shader.Find("Universal Render Pipeline/Particles/Unlit");
+            if (!shader || !shader.isSupported) Assert.Ignore("Graphics-capable URP required.");
+            string scene = VfxBuilder.GenerateDemo();
+            string folder = scene.Substring(0, scene.LastIndexOf('/'));
+            try
+            {
+                Assert.IsNotNull(AssetDatabase.LoadAssetAtPath<SceneAsset>(scene));
+                Assert.IsNotNull(AssetDatabase.LoadAssetAtPath<Texture2D>(folder + "/CloudTexture.asset"));
+                foreach (VfxKind kind in System.Enum.GetValues(typeof(VfxKind)))
+                {
+                    var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(folder + "/" + kind + ".prefab");
+                    Assert.IsNotNull(prefab);
+                    var ps = prefab.GetComponent<ParticleSystem>();
+                    Assert.IsFalse(ps.main.playOnAwake);
+                    Assert.IsFalse(ps.collision.enabled);
+                }
+            }
+            finally { AssetDatabase.DeleteAsset(folder); }
         }
 
         [TestCase(VfxKind.Campfire)]
