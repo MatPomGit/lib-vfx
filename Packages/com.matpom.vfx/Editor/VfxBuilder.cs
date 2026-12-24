@@ -252,10 +252,20 @@ namespace MatPom.Vfx.Editor
                 AssetDatabase.CreateAsset(cloudTexture, folder + "/CloudTexture.asset");
                 AssetDatabase.CreateAsset(cloudMaterial, folder + "/CloudMaterial.mat");
                 var original = SceneManager.GetActiveScene();
-                var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Additive);
+                var scene = default(Scene);
+                string output = folder + "/Showcase.unity";
                 try
                 {
-                    if (!SceneManager.SetActiveScene(scene)) throw new InvalidOperationException("Cannot activate output scene.");
+                    scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Additive);
+                    if (!SceneManager.SetActiveScene(scene))
+                    {
+                        if (!EditorSceneManager.SaveScene(scene, output))
+                            throw new IOException("Cannot initialize output scene.");
+                        if (scene.IsValid()) EditorSceneManager.CloseScene(scene, true);
+                        scene = EditorSceneManager.OpenScene(output, OpenSceneMode.Additive);
+                        if (!SceneManager.SetActiveScene(scene))
+                            throw new InvalidOperationException("Cannot activate output scene.");
+                    }
                     for (int i = 0; i < presets.Length; i++)
                     {
                         var p = presets[i];
@@ -283,7 +293,6 @@ namespace MatPom.Vfx.Editor
                     var camera = obj.AddComponent<Camera>();
                     camera.clearFlags = CameraClearFlags.SolidColor;
                     camera.backgroundColor = new Color(0.06f, 0.07f, 0.09f);
-                    string output = folder + "/Showcase.unity";
                     if (!EditorSceneManager.SaveScene(scene, output)) throw new IOException("Cannot save showcase.");
                     return output;
                 }
