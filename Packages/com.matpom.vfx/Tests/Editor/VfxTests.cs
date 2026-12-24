@@ -41,10 +41,19 @@ namespace MatPom.Vfx.Editor.Tests
         {
             var shader = Shader.Find("Universal Render Pipeline/Particles/Unlit");
             if (!shader || !shader.isSupported) Assert.Ignore("Graphics-capable URP required.");
-            string scene = VfxBuilder.GenerateDemo();
-            string folder = scene.Substring(0, scene.LastIndexOf('/'));
+            var original = UnityEngine.SceneManagement.SceneManager.GetActiveScene();
+            string temporaryScene = "Assets/VfxTest-" + System.Guid.NewGuid().ToString("N") + ".unity";
+            bool temporarySave = string.IsNullOrEmpty(original.path);
+            string folder = null;
             try
             {
+                if (temporarySave)
+                {
+                    Assert.IsTrue(Application.isBatchMode, "Save the active scene before running this test interactively.");
+                    Assert.IsTrue(UnityEditor.SceneManagement.EditorSceneManager.SaveScene(original, temporaryScene));
+                }
+                string scene = VfxBuilder.GenerateDemo();
+                folder = scene.Substring(0, scene.LastIndexOf('/'));
                 Assert.IsNotNull(AssetDatabase.LoadAssetAtPath<SceneAsset>(scene));
                 Assert.IsNotNull(AssetDatabase.LoadAssetAtPath<Texture2D>(folder + "/CloudTexture.asset"));
                 foreach (VfxKind kind in System.Enum.GetValues(typeof(VfxKind)))
@@ -56,7 +65,17 @@ namespace MatPom.Vfx.Editor.Tests
                     Assert.IsFalse(ps.collision.enabled);
                 }
             }
-            finally { AssetDatabase.DeleteAsset(folder); }
+            finally
+            {
+                if (folder != null) AssetDatabase.DeleteAsset(folder);
+                if (temporarySave && AssetDatabase.LoadAssetAtPath<SceneAsset>(temporaryScene))
+                {
+                    UnityEditor.SceneManagement.EditorSceneManager.NewScene(
+                        UnityEditor.SceneManagement.NewSceneSetup.EmptyScene,
+                        UnityEditor.SceneManagement.NewSceneMode.Single);
+                    AssetDatabase.DeleteAsset(temporaryScene);
+                }
+            }
         }
 
         [TestCase(VfxKind.Campfire)]
